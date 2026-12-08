@@ -20,8 +20,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # NOTE: do NOT use android-actions/setup-android — on current runner
+      # images it runs `sdkmanager tools`, and the legacy "tools" package
+      # no longer exists, so the step fails. The ubuntu runner already has
+      # the Android SDK preinstalled (ANDROID_HOME is set); install only
+      # the packages this project needs, with valid package names.
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Build debug APK
         run: |
