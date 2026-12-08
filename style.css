@@ -41,6 +41,11 @@ button.big {
 button.play { background: #d4af37; color: #111; }
 button.stop { background: #444; color: #fff; }
 button.export { background: #1e7d32; color: #fff; }
+button.auto {
+  width: 100%; padding: 15px 6px; font-size: 18px; font-weight: bold;
+  border: none; border-radius: 12px; cursor: pointer;
+  background: #6a1b9a; color: #fff; margin-top: 10px;
+}
 button:disabled { opacity: 0.4; }
 .meter-wrap { margin-top: 14px; }
 .meter-label { font-size: 14px; color: #bbb; margin-bottom: 3px; }
