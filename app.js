@@ -77,8 +77,9 @@ $("masterFile").addEventListener("change", async e => {
   try {
     mBuf = await loadFile(f);
     $("mName").textContent = f.name + "  •  " + fmtTime(mBuf.duration);
-    $("mPlay").disabled = false; $("mExport").disabled = false;
-    setStatus($("mStatus"), "រួចរាល់ — ចុច លេង ដើម្បីស្តាប់");
+    $("mPlay").disabled = false; $("mExport").disabled = false; $("mAuto").disabled = false;
+    $("mAutoResult").style.display = "none"; $("mAutoResult").textContent = "";
+    setStatus($("mStatus"), "រួចរាល់ — ចុច AI Auto Master ឬ លេង ដើម្បីស្តាប់");
   } catch (err) { setStatus($("mStatus"), "អានឯកសារមិនបាន — សាក MP3 ឬ WAV ផ្សេង"); }
 });
 function mParams() {
@@ -90,19 +91,20 @@ function mParams() {
 }
 // Build the mastering chain in any BaseAudioContext (live or offline). Returns {input, output, analyserIn, analyserOut}
 function buildMasterChain(ctx, src, p) {
+  const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 30; // always on: cut sub-rumble below 30 Hz
   const low = ctx.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 200; low.gain.value = p.bass;
   const mid = ctx.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 1000; mid.Q.value = 0.8; mid.gain.value = p.mid;
   const hi = ctx.createBiquadFilter(); hi.type = "highshelf"; hi.frequency.value = 4000; hi.gain.value = p.tre;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = p.thr; comp.ratio.value = p.ratio;
   comp.attack.value = 0.003; comp.release.value = 0.25; comp.knee.value = 12;
-  const lim = ctx.createDynamicsCompressor(); // limiter
-  lim.threshold.value = p.lim; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.1; lim.knee.value = 0;
   const makeup = ctx.createGain(); makeup.gain.value = Math.pow(10, p.gain / 20);
+  const lim = ctx.createDynamicsCompressor(); // limiter LAST, so makeup gain can never clip
+  lim.threshold.value = p.lim; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.1; lim.knee.value = 0;
   const anIn = ctx.createAnalyser(); anIn.fftSize = 2048;
   const anOut = ctx.createAnalyser(); anOut.fftSize = 2048;
-  src.connect(anIn); anIn.connect(low); low.connect(mid); mid.connect(hi); hi.connect(comp);
-  comp.connect(lim); lim.connect(makeup); makeup.connect(anOut);
+  src.connect(anIn); anIn.connect(hp); hp.connect(low); low.connect(mid); mid.connect(hi); hi.connect(comp);
+  comp.connect(makeup); makeup.connect(lim); lim.connect(anOut);
   return { anIn, anOut, end: anOut };
 }
 function stopMaster() {
@@ -139,6 +141,138 @@ $("mExport").addEventListener("click", async () => {
     setStatus($("mStatus"), "ទាញយករួចរាល់ — sam-master.wav");
   } catch (err) { setStatus($("mStatus"), "Export មិនបាន — សាកម្តងទៀត"); }
 });
+
+// ================= AI AUTO MASTER (on-device) =================
+// Smart on-device analysis — a real FFT spectral estimate + loudness +
+// dynamics. NOT a cloud AI like LANDR: no server, no upload, no cost.
+// Every number comes from the decoded buffer.
+// --- Iterative radix-2 FFT (in place, real + imaginary arrays) ---
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      let t = re[i]; re[i] = re[j]; re[j] = t;
+      t = im[i]; im[i] = im[j]; im[j] = t;
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = -2 * Math.PI / len;
+    const wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) {
+      let cwr = 1, cwi = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const ur = re[i + k], ui = im[i + k];
+        const vr = re[i + k + len / 2] * cwr - im[i + k + len / 2] * cwi;
+        const vi = re[i + k + len / 2] * cwi + im[i + k + len / 2] * cwr;
+        re[i + k] = ur + vr; im[i + k] = ui + vi;
+        re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi;
+        const nwr = cwr * wr - cwi * wi; cwi = cwr * wi + cwi * wr; cwr = nwr;
+      }
+    }
+  }
+}
+function analyzeMasterBuffer(buf) {
+  const sr = buf.sampleRate, nCh = buf.numberOfChannels, len = buf.length;
+  const chans = [];
+  for (let c = 0; c < nCh; c++) chans.push(buf.getChannelData(c));
+  // Time domain: true peak, RMS, crest factor, approx loudness.
+  let peak = 0, sumSq = 0;
+  for (let i = 0; i < len; i++) {
+    for (let c = 0; c < nCh; c++) {
+      const v = chans[c][i];
+      const a = Math.abs(v); if (a > peak) peak = a;
+      sumSq += v * v;
+    }
+  }
+  const total = len * nCh;
+  const rms = Math.sqrt(sumSq / total);
+  const peakDb = peak > 0 ? 20 * Math.log10(peak) : -96;
+  const rmsDb = rms > 0 ? 20 * Math.log10(rms) : -96;
+  const crestDb = Math.max(0, peakDb - rmsDb);
+  const lufsEst = rmsDb + 3; // ប៉ាន់ស្មាន៖ K-weighting បន្ថែមប្រហែល +3 dB
+  // Frequency domain: real FFT on up to 40 windowed frames across the track.
+  const N = 4096, frames = Math.min(40, Math.max(1, Math.floor(len / N)));
+  const re = new Float32Array(N), im = new Float32Array(N);
+  const bands = { sub: 0, low: 0, lowmid: 0, mid: 0, pres: 0, air: 0, tot: 0 };
+  const binHz = sr / N, nyq = sr / 2;
+  const bandOf = f => f < 80 ? "sub" : f < 250 ? "low" : f < 500 ? "lowmid" : f < 2000 ? "mid" : f < 6000 ? "pres" : "air";
+  for (let fr = 0; fr < frames; fr++) {
+    const start = Math.floor((fr + 0.5) * len / frames) - N / 2;
+    for (let i = 0; i < N; i++) {
+      const idx = Math.max(0, Math.min(len - 1, start + i));
+      let x = 0;
+      for (let c = 0; c < nCh; c++) x += chans[c][idx];
+      const w = 0.5 * (1 - Math.cos(2 * Math.PI * i / (N - 1))); // Hann window
+      re[i] = x / nCh * w; im[i] = 0;
+    }
+    fft(re, im);
+    const top = Math.min(N / 2, Math.floor(16000 / binHz));
+    for (let k = 1; k <= top; k++) {
+      const p = re[k] * re[k] + im[k] * im[k];
+      const f = k * binHz;
+      bands[bandOf(f)] += p; bands.tot += p;
+    }
+  }
+  const share = b => bands.tot > 0 ? bands[b] / bands.tot : 0;
+  const b = { sub: share("sub"), low: share("low"), lowmid: share("lowmid"), mid: share("mid"), pres: share("pres"), air: share("air") };
+  // Findings in short Khmer, from the measured spectrum.
+  const findings = [];
+  const lowSum = b.sub + b.low, highSum = b.pres + b.air;
+  if (lowSum > 0.38) findings.push("បាសខ្លាំងពេក");
+  else if (lowSum < 0.15) findings.push("បាសតិច");
+  if (b.lowmid > 0.22 && b.lowmid > b.mid * 0.9) findings.push("កណ្តាលក្រាស់ (ភក់)");
+  if (highSum < 0.12) findings.push("សំឡេងខ្ពស់តិច (ស្រអាប់)");
+  else if (b.pres > 0.28) findings.push("សំឡេងខ្ពស់ចាស់ពេក");
+  if (lufsEst < -20) findings.push("បទស្ងាត់");
+  else if (lufsEst > -10) findings.push("បទខ្លាំងហើយ");
+  if (crestDb > 16) findings.push("ឌីណាមិកធំ");
+  else if (crestDb < 8) findings.push("ឌីណាមិកតូច");
+  if (findings.length === 0) findings.push("សមតុល្យសំឡេងល្អ");
+  return { peakDb, rmsDb, crestDb, lufsEst, bands: b, findings };
+}
+function setMasterSlider(id, value) {
+  const s = $(id);
+  s.value = value;
+  s.dispatchEvent(new Event("input")); // refreshes the value label via bindSlider
+}
+$("mAuto").addEventListener("click", async () => {
+  if (!mBuf) { setStatus($("mStatus"), "ជ្រើសរើសបទសិន"); return; }
+  setStatus($("mStatus"), "AI កំពុងស្តាប់ និងវិភាគបទ...");
+  await new Promise(r => setTimeout(r, 40));
+  const a = analyzeMasterBuffer(mBuf);
+  const b = a.bands;
+  // Per-band EQ from the measured FFT spectrum (gentle, max ±2 dB).
+  const bass = (b.sub + b.low) > 0.38 ? -1.5 : ((b.sub + b.low) < 0.15 ? 1 : 0);
+  const mid = (b.lowmid > 0.22 && b.lowmid > b.mid * 0.9) ? -1.5 : 0;
+  const tre = (b.pres + b.air) < 0.12 ? 2 : ((b.pres + b.air) < 0.18 ? 1 : (b.pres > 0.28 ? -1 : 0));
+  // Compressor: threshold follows the track level, ratio follows dynamics
+  const thr = Math.round(Math.max(-28, Math.min(-10, a.rmsDb + 8)));
+  const ratio = a.crestDb > 16 ? 3 : (a.crestDb > 12 ? 2.5 : (a.crestDb > 8 ? 2 : 1.5));
+  const lim = -1; // limiter ceiling -1.0 dB, always
+  const gain = Math.max(0, Math.min(12, Math.round(-14 - a.lufsEst)));
+  setMasterSlider("mBass", bass);
+  setMasterSlider("mMid", mid);
+  setMasterSlider("mTre", tre);
+  setMasterSlider("mThr", thr);
+  setMasterSlider("mRatio", ratio);
+  setMasterSlider("mLim", lim);
+  setMasterSlider("mGain", gain);
+  const fmt = v => (v > 0 ? "+" : "") + v + " dB";
+  const res = $("mAutoResult");
+  res.style.display = "block";
+  res.innerHTML =
+    "🔍 AI ឃើញថា៖ " + a.findings.join(" • ") + "<br>" +
+    "📊 ខ្ពស់បំផុត " + a.peakDb.toFixed(1) + " dB • មធ្យម " + a.rmsDb.toFixed(1) + " dB" +
+    " • ខ្លាំងប្រហែល " + a.lufsEst.toFixed(1) + " LUFS (ប៉ាន់ស្មាន) • ឌីណាមិក " + a.crestDb.toFixed(1) + " dB<br>" +
+    "⚙️ កំណត់រួច៖ បាស " + fmt(bass) + " • កណ្តាល " + fmt(mid) + " • ខ្ពស់ " + fmt(tre) +
+    " • បង្ហាប់ " + thr + " dB / " + ratio + ":1 • Limiter −1 dB • បង្កើន +" + gain + " dB" +
+    "<br>កាត់សំឡេងក្រោម 30 Hz ហើយ។ ចុច លេង ដើម្បីស្តាប់ — កែដោយដៃបាន។";
+  setStatus($("mStatus"), "AI Auto Master រួចរាល់ — ចុច លេង ដើម្បីស្តាប់");
+});
+
 bindSlider("mBass", "mBassV", v => (v > 0 ? "+" : "") + v + " dB");
 bindSlider("mMid", "mMidV", v => (v > 0 ? "+" : "") + v + " dB");
 bindSlider("mTre", "mTreV", v => (v > 0 ? "+" : "") + v + " dB");
