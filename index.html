@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Sam Audio Studio — ស្ទូឌីយោសំឡេង</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Sam Audio Studio</h1>
+  <div class="subtitle">ស្ទូឌីយោសំឡេង</div>
+</header>
+
+<div class="tabs">
+  <button class="active" data-tab="tab-master">ម៉ាស្ទ័រ</button>
+  <button data-tab="tab-voice">សម្អាតសម្លេង</button>
+  <button data-tab="tab-mix">លាយសម្លេង</button>
+</div>
+
+<!-- ============ MASTERING ============ -->
+<section id="tab-master" class="panel active">
+  <div class="card">
+    <h2>ម៉ាស្ទ័រ — ធ្វើឲ្យបទចម្រៀងល្អ</h2>
+    <label class="filebtn">ជ្រើសរើសបទចម្រៀង (MP3 / WAV)
+      <input type="file" id="masterFile" accept="audio/*">
+    </label>
+    <div class="filename" id="mName"></div>
+
+    <label>បាស <span id="mBassV"></span></label>
+    <input type="range" id="mBass" min="-15" max="15" step="0.5" value="0">
+    <label>កណ្តាល <span id="mMidV"></span></label>
+    <input type="range" id="mMid" min="-15" max="15" step="0.5" value="0">
+    <label>ខ្ពស់ <span id="mTreV"></span></label>
+    <input type="range" id="mTre" min="-15" max="15" step="0.5" value="0">
+
+    <label>បង្ហាប់ — កម្រិត <span id="mThrV"></span></label>
+    <input type="range" id="mThr" min="-40" max="0" step="1" value="-18">
+    <label>បង្ហាប់ — អត្រា <span id="mRatioV"></span></label>
+    <input type="range" id="mRatio" min="1" max="20" step="0.5" value="4">
+    <label>កំណត់កម្រិត (Limiter) <span id="mLimV"></span></label>
+    <input type="range" id="mLim" min="-12" max="0" step="0.5" value="-1">
+    <label>បង្កើនសំឡេង <span id="mGainV"></span></label>
+    <input type="range" id="mGain" min="0" max="12" step="0.5" value="0">
+
+    <div class="meter-wrap">
+      <div class="meter-label">សំឡេងចូល</div>
+      <div class="meter"><div id="mInBar"></div></div>
+      <div class="meter-label">សំឡេងចេញ</div>
+      <div class="meter"><div id="mOutBar"></div></div>
+    </div>
+
+    <div class="row">
+      <button class="big play" id="mPlay" disabled>▶ លេង</button>
+      <button class="big stop" id="mStop">■ ឈប់</button>
+      <button class="big export" id="mExport" disabled>⬇ ទាញយក WAV</button>
+    </div>
+    <div class="status" id="mStatus"></div>
+  </div>
+</section>
+
+<!-- ============ CLEAN VOICE ============ -->
+<section id="tab-voice" class="panel">
+  <div class="card">
+    <h2>សម្អាតសម្លេង — សម្លេងច្រៀង / និយាយ</h2>
+    <label class="filebtn">ជ្រើសរើសសម្លេង (MP3 / WAV)
+      <input type="file" id="voiceFile" accept="audio/*">
+    </label>
+    <div class="filename" id="vName"></div>
+
+    <label>កាត់សំឡេងទាប (រញ្ជួយ/ហ៊ុំ) <span id="vHpV"></span></label>
+    <input type="range" id="vHp" min="20" max="500" step="10" value="80">
+    <label>កាត់សំឡេងរំខាន (Noise Gate) <span id="vGateV"></span></label>
+    <input type="range" id="vGate" min="-60" max="-10" step="1" value="-40">
+    <label>សម្លេងច្បាស់ (Presence) <span id="vPresV"></span></label>
+    <input type="range" id="vPres" min="-12" max="12" step="0.5" value="3">
+
+    <div class="meter-wrap">
+      <div class="meter-label">កម្រិតសំឡេង</div>
+      <div class="meter"><div id="vBar"></div></div>
+    </div>
+
+    <div class="row">
+      <button class="big play" id="vPlay" disabled>▶ លេង</button>
+      <button class="big stop" id="vStop">■ ឈប់</button>
+      <button class="big export" id="vExport" disabled>⬇ ទាញយក WAV</button>
+    </div>
+    <div class="status" id="vStatus"></div>
+    <div class="note">សម្អាតដោយតម្រងសំឡេង (filter + gate) — មិនមែន AI ទេ។ វាកាត់សំឡេងទាប និងសំឡេងរំខានពេលមិននិយាយ តែមិនអាចដកសំឡេងរំខានដែលលាយក្នុងសម្លេងនិយាយបានទេ។</div>
+  </div>
+</section>
+
+<!-- ============ MIX ============ -->
+<section id="tab-mix" class="panel">
+  <div class="card">
+    <h2>លាយសម្លេង — បន្ថែម / ដកសម្លេង</h2>
+
+    <div class="track">
+      <h3>បទទី 1</h3>
+      <label class="filebtn">ជ្រើសរើសបទទី 1
+        <input type="file" id="mixFileA" accept="audio/*">
+      </label>
+      <div class="filename" id="mixNameA"></div>
+      <label>កម្រិតសំឡេង <span id="mixVolVA">80%</span></label>
+      <input type="range" id="mixVolA" min="0" max="100" step="1" value="80">
+      <label>កាត់ — ចាប់ផ្តើម <span id="mixTsVA">0:00</span></label>
+      <input type="range" id="mixTsA" min="0" max="100" step="0.1" value="0">
+      <label>កាត់ — បញ្ចប់ <span id="mixTeVA">0:00</span></label>
+      <input type="range" id="mixTeA" min="0" max="100" step="0.1" value="0">
+      <div class="row">
+        <button class="small mute" id="mixMuteA">បិទសំឡេង</button>
+        <button class="small remove" id="mixRemA">ដកបទនេះចេញ</button>
+      </div>
+    </div>
+
+    <div class="track">
+      <h3>បទទី 2</h3>
+      <label class="filebtn">ជ្រើសរើសបទទី 2
+        <input type="file" id="mixFileB" accept="audio/*">
+      </label>
+      <div class="filename" id="mixNameB"></div>
+      <label>កម្រិតសំឡេង <span id="mixVolVB">80%</span></label>
+      <input type="range" id="mixVolB" min="0" max="100" step="1" value="80">
+      <label>កាត់ — ចាប់ផ្តើម <span id="mixTsVB">0:00</span></label>
+      <input type="range" id="mixTsB" min="0" max="100" step="0.1" value="0">
+      <label>កាត់ — បញ្ចប់ <span id="mixTeVB">0:00</span></label>
+      <input type="range" id="mixTeB" min="0" max="100" step="0.1" value="0">
+      <div class="row">
+        <button class="small mute" id="mixMuteB">បិទសំឡេង</button>
+        <button class="small remove" id="mixRemB">ដកបទនេះចេញ</button>
+      </div>
+    </div>
+
+    <div class="meter-wrap">
+      <div class="meter-label">កម្រិតសំឡេងលាយ</div>
+      <div class="meter"><div id="xBar"></div></div>
+    </div>
+
+    <div class="row">
+      <button class="big play" id="xPlay" disabled>▶ លេងលាយ</button>
+      <button class="big stop" id="xStop">■ ឈប់</button>
+      <button class="big export" id="xExport" disabled>⬇ ទាញយក WAV</button>
+    </div>
+    <div class="status" id="xStatus"></div>
+    <div class="note">“ដកសម្លេង” នៅទីនេះមានន័យថា បិទសំឡេង ឬដកបទមួយចេញពីការលាយ។ វា<strong>មិនមែន AI</strong> បំបែកសម្លេងច្រៀងចេញពីភ្លេងទេ — បំបែកបែប AI ត្រូវការ server ធំ មិនអាចធ្វើក្នុងទូរស័ព្ទឥឡូវនេះទេ។</div>
+  </div>
+</section>
+
+<footer>
+  Sam Audio Studio — ធ្វើការក្នុងទូរស័ព្ទអ្នកទាំងស្រុង<br>
+  សំឡេងមិនចេញពីទូរស័ព្ទទេ • Export ជា WAV (មិនមែន MP3)<br>
+  ដាក់លើ Home Screen៖ បើក link នេះក្នុង Chrome/Safari → Share → Add to Home Screen
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
