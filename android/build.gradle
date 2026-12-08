@@ -1,0 +1,4 @@
+// Top-level build file for Sam Audio Studio (WebView wrapper for the web app).
+plugins {
+    id 'com.android.application' version '8.2.2' apply false
+}
