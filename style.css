@@ -1,0 +1,64 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #111;
+  color: #f2f2f2;
+  font-family: system-ui, -apple-system, "Noto Sans Khmer", sans-serif;
+  padding: 12px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+header { text-align: center; padding: 10px 0 4px; }
+h1 { color: #d4af37; font-size: 26px; letter-spacing: 1px; }
+.subtitle { color: #bbb; font-size: 16px; margin-top: 2px; }
+.tabs { display: flex; gap: 6px; margin: 14px 0; }
+.tabs button {
+  flex: 1; padding: 14px 4px; font-size: 17px; font-weight: bold;
+  background: #222; color: #ddd; border: 2px solid #444; border-radius: 12px;
+}
+.tabs button.active { background: #d4af37; color: #111; border-color: #d4af37; }
+.panel { display: none; }
+.panel.active { display: block; }
+.card {
+  background: #1c1c1c; border: 1px solid #333; border-radius: 14px;
+  padding: 14px; margin-bottom: 12px;
+}
+.card h2 { color: #d4af37; font-size: 19px; margin-bottom: 10px; }
+.filebtn {
+  display: block; width: 100%; padding: 16px; font-size: 18px; font-weight: bold;
+  text-align: center; background: #2a2a2a; color: #f2f2f2;
+  border: 2px dashed #d4af37; border-radius: 12px; cursor: pointer;
+}
+.filebtn input { display: none; }
+.filename { margin-top: 8px; color: #9fd6a0; font-size: 15px; word-break: break-all; }
+label { display: block; margin: 14px 0 4px; font-size: 16px; }
+label span { float: right; color: #d4af37; }
+input[type=range] { width: 100%; height: 34px; accent-color: #d4af37; }
+.row { display: flex; gap: 8px; margin-top: 14px; }
+button.big {
+  flex: 1; padding: 15px 6px; font-size: 18px; font-weight: bold;
+  border: none; border-radius: 12px; cursor: pointer;
+}
+button.play { background: #d4af37; color: #111; }
+button.stop { background: #444; color: #fff; }
+button.export { background: #1e7d32; color: #fff; }
+button:disabled { opacity: 0.4; }
+.meter-wrap { margin-top: 14px; }
+.meter-label { font-size: 14px; color: #bbb; margin-bottom: 3px; }
+.meter {
+  height: 16px; background: #000; border-radius: 8px; overflow: hidden;
+  border: 1px solid #333; margin-bottom: 8px;
+}
+.meter > div { height: 100%; width: 0%; background: linear-gradient(90deg, #1e7d32, #d4af37 70%, #c62828); }
+.status { margin-top: 10px; font-size: 15px; color: #9fd6a0; min-height: 20px; }
+.note {
+  font-size: 14px; color: #bbb; line-height: 1.5;
+  background: #181818; border-left: 3px solid #d4af37;
+  padding: 10px; border-radius: 8px; margin-top: 10px;
+}
+.track { border: 1px solid #444; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+.track h3 { color: #d4af37; font-size: 17px; margin-bottom: 8px; }
+.small { padding: 10px 12px; font-size: 15px; border-radius: 10px; border: none; cursor: pointer; }
+.small.mute { background: #444; color: #fff; }
+.small.mute.on { background: #c62828; color: #fff; }
+.small.remove { background: #333; color: #ff8a80; }
+footer { text-align: center; color: #888; font-size: 13px; padding: 16px 0 24px; line-height: 1.6; }
