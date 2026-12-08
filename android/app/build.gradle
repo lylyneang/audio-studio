@@ -30,3 +30,11 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'androidx.activity:activity:1.8.2'
 }
+
+// kotlin-stdlib 1.8+ already contains the jdk7/jdk8 classes; the old
+// separate kotlin-stdlib-jdk7/jdk8 modules pulled in transitively clash
+// with it (checkDebugDuplicateClasses). Exclude them.
+configurations.all {
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+    exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+}
